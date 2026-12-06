@@ -7,15 +7,22 @@ In a solution file, code you should write yourself sits between two marker comme
     #<<
 
 The exercise copy keeps the hint and replaces the code with `raise NotImplementedError`.
-Usage:  python tools/make_exercises.py            (refuses to overwrite files you have edited)
-        python tools/make_exercises.py --force    (overwrite everything)
+
+Your work is safe: tools/generated.json records a fingerprint of every file this script writes.
+An exercise file whose fingerprint has changed since (you edited it) is never overwritten.
+
+Usage:  python tools/make_exercises.py            (update untouched exercises, keep the ones you edited)
+        python tools/make_exercises.py --force    (overwrite everything, including your edits)
 """
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOL = ROOT / "solutions"
+MANIFEST = Path(__file__).with_name("generated.json")
 START = re.compile(r"^(\s*)#>>\s*(.*)$")
 END = re.compile(r"^\s*#<<\s*$")
 
@@ -37,19 +44,33 @@ def strip(text: str) -> str:
     return "".join(out)
 
 
+def fingerprint(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def main(force=False):
+    manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     written, skipped = 0, []
     for src in sorted(SOL.rglob("*.py")):
         if "__pycache__" in src.parts:
             continue
-        dst = ROOT / src.relative_to(SOL)
+        rel = str(src.relative_to(SOL))
+        dst = ROOT / rel
         new = strip(src.read_text())
-        if dst.exists() and not force and dst.read_text() != new:
-            skipped.append(str(dst.relative_to(ROOT)))
-            continue
+        if dst.exists():
+            current = dst.read_text()
+            if current == new:
+                manifest[rel] = fingerprint(new)
+                continue
+            untouched = manifest.get(rel) == fingerprint(current)
+            if not untouched and not force:
+                skipped.append(rel)
+                continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(new)
+        manifest[rel] = fingerprint(new)
         written += 1
+    MANIFEST.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
     print(f"wrote {written} files")
     if skipped:
         print("kept your edited copies (use --force to overwrite):\n  " + "\n  ".join(skipped))

@@ -12,6 +12,10 @@ Per-parameter memory (momentum, squared-gradient averages) lives in self.state[k
   Adam      m = β1·m + (1−β1)·g;  v = β2·v + (1−β2)·g²
             m̂ = m/(1−β1^t);  v̂ = v/(1−β2^t)        ← "correction for the first steps"
             w -= lr·m̂ / (sqrt(v̂) + eps)
+  Nadam     Adam + Nesterov: look ahead with the momentum term
+            w -= lr·(β1·m̂ + (1−β1)·g/(1−β1^t)) / (sqrt(v̂) + eps)
+  AdamW     Adam + DECOUPLED weight decay (used for transformers/LLMs): shrink the weights directly
+            w -= lr·(m̂ / (sqrt(v̂) + eps) + wd·w)     instead of adding an L2 term to the gradient
 """
 import numpy as np
 
@@ -100,4 +104,32 @@ class Adam(Optimizer):
         m_hat = m / (1 - self.b1 ** self.t)
         v_hat = v / (1 - self.b2 ** self.t)
         p -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
+        #<<
+
+
+class Nadam(Adam):
+    def update(self, p, g, key):
+        m, v = self.state.setdefault(key, (np.zeros_like(p), np.zeros_like(p)))
+        #>> TODO: same m, v and v̂ as Adam; replace m̂ by the Nesterov look-ahead from the docstring
+        m *= self.b1; m += (1 - self.b1) * g
+        v *= self.b2; v += (1 - self.b2) * g * g
+        m_hat = m / (1 - self.b1 ** self.t)
+        v_hat = v / (1 - self.b2 ** self.t)
+        m_bar = self.b1 * m_hat + (1 - self.b1) * g / (1 - self.b1 ** self.t)
+        p -= self.lr * m_bar / (np.sqrt(v_hat) + self.eps)
+        #<<
+
+
+class AdamW(Adam):
+    def __init__(self, lr=0.001, weight_decay=0.01, **kwargs):
+        super().__init__(lr, **kwargs); self.wd = weight_decay
+
+    def update(self, p, g, key):
+        m, v = self.state.setdefault(key, (np.zeros_like(p), np.zeros_like(p)))
+        #>> TODO: Adam's update plus lr·wd·p (the decay does NOT go through m and v)
+        m *= self.b1; m += (1 - self.b1) * g
+        v *= self.b2; v += (1 - self.b2) * g * g
+        m_hat = m / (1 - self.b1 ** self.t)
+        v_hat = v / (1 - self.b2 ** self.t)
+        p -= self.lr * (m_hat / (np.sqrt(v_hat) + self.eps) + self.wd * p)
         #<<

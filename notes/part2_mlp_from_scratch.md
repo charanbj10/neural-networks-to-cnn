@@ -6,3 +6,4 @@
 4. Vanishing gradients (step 08): which setups vanished? Which fix helped most?
 5. Optimizer race (step 09): rank the six optimizers. When would you still choose SGD?
 6. Fashion-MNIST MLP (step 10): test accuracy, and the class pair it confused most.
+7. Nadam and AdamW (step 09): what does each add to Adam? Why is AdamW the default for transformers?

@@ -8,6 +8,14 @@ Pooling shrinks maps and has NO weights:
 Parameters of a conv layer = (kh · kw · in_channels + 1) · filters        (the +1 is the bias)
 Parameters of a Dense layer = (inputs + 1) · units
 Check the numbers from class against Keras.
+
+Memory and compute (CNN Study Guide, Module 8) — the slide's example: a conv layer with 200 maps
+of 150x100, 5x5 kernels, on an RGB input (stride 1, same padding):
+    parameters      = (5·5·3 + 1) · 200                  = 15,200          (tiny!)
+    multiplications = 200·150·100 outputs · (5·5·3) each = 225 million     (huge)
+    output memory   = 200·150·100 values · 32 bits       ≈ 11.4 MB per image
+Training must KEEP every layer's output for backprop, so memory grows with depth × batch size.
+Inference only needs about two layers at a time: the current input and output.
 """
 import os, sys
 from pathlib import Path
@@ -43,6 +51,18 @@ def conv_params(kh, kw, c_in, filters, bias=True):
     raise NotImplementedError("TODO")
 
 
+def conv_multiplications(h_out, w_out, filters, kh, kw, c_in):
+    """Multiplications for one image: every output value needs kh·kw·c_in of them."""
+    # TODO
+    raise NotImplementedError("TODO")
+
+
+def activation_megabytes(h, w, filters, bits=32):
+    """Memory for one layer's output for one image, in MB (1 MB = 1024·1024 bytes)."""
+    # TODO: values × bits / 8 bytes, then / 1024²
+    raise NotImplementedError("TODO: values × bits / 8 bytes, then / 1024²")
+
+
 def dense_params(n_in, units):
     # TODO
     raise NotImplementedError("TODO")
@@ -58,6 +78,14 @@ if __name__ == "__main__":
     assert conv_params(3, 3, 3, 1) == 28            # one RGB kernel + bias (Session 86 §5)
     assert conv_params(3, 3, 3, 32, bias=False) == 864   # MobileNetV2 first conv (Session 86 §6)
     assert dense_params(1280, 5) == 6405            # the flower head (Session 86 §6)
+
+    # Memory and compute: the Module 8 slide
+    assert conv_params(5, 5, 3, 200) == 15_200
+    assert conv_multiplications(150, 100, 200, 5, 5, 3) == 225_000_000
+    mb = activation_megabytes(150, 100, 200)
+    assert abs(mb - 11.4) < 0.05, mb
+    print(f"one 5x5 conv layer: 15,200 params, 225M multiplications, {mb:.1f} MB of output per image")
+    print(f"  ...for a training batch of 100 images that output alone is {100 * mb / 1024:.1f} GB")
 
     # The Fashion-MNIST CNN from Session 87-DNN §3 — predict every shape and count, then compare
     model = keras.Sequential([
@@ -77,5 +105,6 @@ if __name__ == "__main__":
     assert predicted == [l.count_params() for l in model.layers], "compare your counts with model.summary()"
     assert model.layers[5].output.shape[-1] == 6272
     print("Step 21 passed — you can read model.summary() by hand")
+    # THINK: Module 8 — why does training need far more memory than inference for the same model?
     # THINK: which layer holds most of the parameters? Why does GlobalAveragePooling instead of
     #        Flatten make MobileNet's head so small?

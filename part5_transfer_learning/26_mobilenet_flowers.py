@@ -11,6 +11,10 @@ replace the OUTPUT side with your own layer, and train only that.
     6. GlobalAveragePooling2D: 7x7x1280 -> 1,280 numbers
     7. Dense(5): (1,280 + 1) x 5 = 6,405 trainable weights; everything else frozen
     8. Adam + SparseCategoricalCrossentropy(from_logits=True); Dense has no activation -> logits
+    9. FINE-TUNING (Session 86 §4: upper layers can be fine-tuned too): unfreeze the last ~20 layers
+       of the base, recompile with a tiny learning rate (1e-5) so the pre-trained weights move only
+       a little, and train 2 more epochs. Calling base(x, training=False) keeps its batch-norm
+       layers in prediction mode even after unfreezing.
 Not run by check.py (big download). Run it yourself:  python part5_transfer_learning/26_mobilenet_flowers.py
 """
 import os, sys
@@ -46,9 +50,19 @@ def load_datasets(batch_size=32):
 
 
 def build_model(n_classes):
-    # TODO: base = MobileNetV2(input_shape=IMG+(3,), include_top=False, weights="imagenet"); freeze it; Sequential([base, GlobalAveragePooling2D(), Dense(n_classes)])
-    raise NotImplementedError("TODO: base = MobileNetV2(input_shape=IMG+(3,), include_top=False, weights='imagenet'); freeze it; Sequential([base, GlobalAveragePooling2D(), Dense(n_classes)])")
+    # TODO: base = MobileNetV2(input_shape=IMG+(3,), include_top=False, weights="imagenet"); freeze it; Functional: inputs -> base(inputs, training=False) -> GlobalAveragePooling2D -> Dense(n_classes)
+    raise NotImplementedError("TODO: base = MobileNetV2(input_shape=IMG+(3,), include_top=False, weights='imagenet'); freeze it; Functional: inputs -> base(inputs, training=False) -> GlobalAveragePooling2D -> Dense(n_classes)")
     return model, base
+
+
+def count_trainable(model):
+    return sum(int(np.prod(w.shape)) for w in model.trainable_weights)
+
+
+def fine_tune(model, base, train, val, n_unfreeze=20, epochs=2):
+    """Unfreeze the last n_unfreeze layers of base, recompile with Adam(1e-5), train."""
+    # TODO: base.trainable = True; then set trainable = False for base.layers[:-n_unfreeze]; compile (same loss/metrics, Adam(1e-5)); fit
+    raise NotImplementedError("TODO: base.trainable = True; then set trainable = False for base.layers[:-n_unfreeze]; compile (same loss/metrics, Adam(1e-5)); fit")
 
 
 if __name__ == "__main__":
@@ -57,7 +71,7 @@ if __name__ == "__main__":
     model, base = build_model(len(classes))
     model.summary()
     print("base output shape:", base.output.shape)                       # (None, 7, 7, 1280)
-    trainable = sum(int(np.prod(w.shape)) for w in model.trainable_weights)
+    trainable = count_trainable(model)
     assert trainable == (1280 + 1) * len(classes) == 6405, trainable
 
     model.compile(keras.optimizers.Adam(1e-3),
@@ -71,7 +85,15 @@ if __name__ == "__main__":
     probs = keras.ops.softmax(logits).numpy()
     for l, p, z in zip(labels[:5].numpy(), probs, logits):
         print(f"true {classes[l]:11s} predicted {classes[p.argmax()]:11s} ({p.max():.0%})   raw logits {np.round(z, 1)}")
+
+    before = model.evaluate(val, verbose=0)[1]
+    fine_tune(model, base, train, val, n_unfreeze=20, epochs=1 if quick() else 2)
+    after_trainable = count_trainable(model)
+    print(f"trainable params: {trainable:,} -> {after_trainable:,} after unfreezing the last 20 layers")
+    print(f"validation accuracy: {before:.3f} -> {model.evaluate(val, verbose=0)[1]:.3f} after fine-tuning")
+    assert after_trainable > trainable, "unfreezing should add trainable weights"
+    assert not base.layers[0].trainable and base.layers[-1].trainable
     print("Step 26 passed")
-    # NEXT (fine-tuning): base.trainable = True, freeze all but the last ~20 layers, recompile with
-    #   Adam(1e-5) and train 2-3 more epochs. Did validation accuracy improve?
+    # THINK: why such a small learning rate for fine-tuning? What could a big one do to the
+    #        ImageNet features the base already learned?
     # HOMEWORK (Session 86): swap MobileNetV2 for EfficientNetB0 or a Hugging Face model; read its model card.
