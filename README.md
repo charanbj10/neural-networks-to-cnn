@@ -4,8 +4,8 @@ A hands-on path from a single neuron to convolutional networks and transfer lear
 the class notes for **Sessions 85–87 (Deep Learning and CNNs)**. You build every idea **by hand in
 NumPy first**, then use **TensorFlow/Keras** (the framework used in class).
 
-📒 **Class notes:** [Sessions 85-87 Class Notes - Deep Learning and CNNs](https://claude.ai/artifact/5A4T5NVgiSVXpTq7zDWTfo)
-· 📘 **Slides:** [CNN Study Guide - Learn One Module at a Time](https://claude.ai/artifact/Lm45cXtZ4jcvTWpzLVsKoF)
+📒 **Class notes:** [From Neural Networks to CNNs - Class Notes](https://claude.ai/artifact/5A4T5NVgiSVXpTq7zDWTfo)
+· 📘 **Slides:** [CNN Study Guide](https://claude.ai/artifact/Lm45cXtZ4jcvTWpzLVsKoF)
 
 In the "Source" column of the study plan, *S85 §5* means session 85, section 5 of the class notes,
 and *M8* means module 8 of the CNN Study Guide.
